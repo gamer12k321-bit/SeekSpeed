@@ -1,0 +1,151 @@
+-- LocalScript - disguised as core script
+local RunService = game:GetService("RunService")
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+
+-- Wait for player safely
+local plr = Players.LocalPlayer
+if not plr then return end
+
+-- Delayed initialization to avoid detection
+local function SafeWait(time)
+    local start = tick()
+    repeat RunService.Heartbeat:Wait() until tick() - start >= time
+end
+
+SafeWait(math.random(3, 8)) -- Random delay
+
+-- Get character safely
+local char = plr.Character
+if not char then
+    plr.CharacterAdded:Wait()
+    char = plr.Character
+end
+
+local hum = char:WaitForChild("Humanoid")
+
+-- Create GUI with random names and properties
+local gui = Instance.new("ScreenGui")
+gui.Name = "CoreUI" .. tostring(math.random(1000,9999))
+gui.ResetOnSpawn = false
+gui.DisplayOrder = 10
+gui.Parent = plr:WaitForChild("PlayerGui")
+
+-- Main container
+local container = Instance.new("Frame")
+container.Name = "Container_" .. math.random(100,999)
+container.Size = UDim2.new(0, 240, 0, 140)
+container.Position = UDim2.new(0.5, -120, 0.3, 0)
+container.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
+container.BorderSizePixel = 0
+container.Active = true
+container.Draggable = true
+container.Parent = gui
+
+-- Custom drag implementation
+local dragToggle, dragInput, dragStart, startPos
+local function UpdateInput(input)
+    local delta = input.Position - dragStart
+    container.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+end
+
+container.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragToggle = true
+        dragStart = input.Position
+        startPos = container.Position
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then
+                dragToggle = false
+            end
+        end)
+    end
+end)
+
+container.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement then
+        dragInput = input
+    end
+end)
+
+UIS.InputChanged:Connect(function(input)
+    if input == dragInput and dragToggle then
+        UpdateInput(input)
+    end
+end)
+
+-- Speed input
+local speedInput = Instance.new("TextBox")
+speedInput.Name = "InputField"
+speedInput.Size = UDim2.new(0.8, 0, 0, 35)
+speedInput.Position = UDim2.new(0.1, 0, 0.15, 0)
+speedInput.PlaceholderText = "Movement Speed"
+speedInput.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+speedInput.TextColor3 = Color3.fromRGB(220, 220, 220)
+speedInput.BorderSizePixel = 0
+speedInput.Text = "16"
+speedInput.Parent = container
+
+-- Apply speed with validation
+speedInput.FocusLost:Connect(function(enterPressed)
+    if enterPressed then
+        local num = tonumber(speedInput.Text)
+        if num and num > 0 and num <= 500 then
+            hum.WalkSpeed = num
+        else
+            hum.WalkSpeed = 16
+            speedInput.Text = "16"
+        end
+    end
+end)
+
+-- Control buttons
+local closeBtn = Instance.new("TextButton")
+closeBtn.Name = "BtnClose"
+closeBtn.Size = UDim2.new(0.35, 0, 0, 28)
+closeBtn.Position = UDim2.new(0.1, 0, 0.6, 0)
+closeBtn.Text = "Hide"
+closeBtn.BackgroundColor3 = Color3.fromRGB(80, 80, 80)
+closeBtn.TextColor3 = Color3.fromRGB(220, 220, 220)
+closeBtn.BorderSizePixel = 0
+closeBtn.Parent = container
+
+-- Toggle button in corner
+local toggleBtn = Instance.new("TextButton")
+toggleBtn.Name = "ToggleBtn"
+toggleBtn.Size = UDim2.new(0, 100, 0, 25)
+toggleBtn.Position = UDim2.new(0, 10, 0, 10)
+toggleBtn.Text = "Settings"
+toggleBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+toggleBtn.TextColor3 = Color3.fromRGB(200, 200, 200)
+toggleBtn.BorderSizePixel = 0
+toggleBtn.Parent = gui
+
+-- Toggle visibility
+local isVisible = true
+
+closeBtn.MouseButton1Click:Connect(function()
+    container.Visible = false
+    isVisible = false
+end)
+
+toggleBtn.MouseButton1Click:Connect(function()
+    container.Visible = not container.Visible
+    isVisible = container.Visible
+end)
+
+-- Auto-hide on respawn
+plr.CharacterAdded:Connect(function(newChar)
+    SafeWait(1)
+    hum = newChar:WaitForChild("Humanoid")
+    -- Restore previous speed
+    local currentSpeed = tonumber(speedInput.Text) or 16
+    hum.WalkSpeed = currentSpeed
+end)
+
+-- Clean up
+plr.PlayerGui.ChildRemoved:Connect(function(child)
+    if child == gui then
+        hum.WalkSpeed = 16
+    end
+end)
